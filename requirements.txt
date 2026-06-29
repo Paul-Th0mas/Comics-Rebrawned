@@ -1,0 +1,8 @@
+# Core image processing
+numpy>=1.22.0
+opencv-python>=4.5.5
+
+# Machine learning model dependencies (realesrgan depends on basicsr)
+basicsr>=1.4.2
+realesrgan>=0.3.0
+tqdm>=4.64.0

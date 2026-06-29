@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SAM 2 — Segmentation Studio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg:           #09090b;
+            --surface:      #18181b;
+            --surface2:     #1c1c24;
+            --border:       #27272a;
+            --muted:        #3f3f46;
+            --text:         #fafafa;
+            --text-dim:     #71717a;
+            --text-muted:   #a1a1aa;
+            --accent:       #6366f1;
+            --accent-hover: #4f46e5;
+            --accent-glow:  rgba(99,102,241,0.18);
+            --green:        #22c55e;
+            --green-glow:   rgba(34,197,94,0.18);
+            --red:          #ef4444;
+            --red-glow:     rgba(239,68,68,0.18);
+            --amber:        #f59e0b;
+            --sidebar-w:    268px;
+            --toolbar-h:    60px;
+            --status-h:     34px;
+        }
+
+        html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; font-size: 13px; overflow: hidden; }
+
+        /* ── Grid layout ─────────────────────────────── */
+        #app {
+            display: grid;
+            grid-template-columns: var(--sidebar-w) 1fr;
+            grid-template-rows: var(--toolbar-h) 1fr var(--status-h);
+            height: 100vh;
+        }
+
+        /* ── Sidebar ──────────────────────────────────── */
+        #sidebar {
+            grid-row: 1 / 4;
+            background: var(--surface);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .sidebar-brand {
+            padding: 14px 16px 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .brand-icon {
+            width: 28px; height: 28px;
+            background: linear-gradient(135deg, var(--accent), #818cf8);
+            border-radius: 8px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 14px; flex-shrink: 0;
+        }
+
+        .brand-text { line-height: 1.2; }
+        .brand-title { font-size: 13px; font-weight: 600; color: var(--text); }
+        .brand-sub   { font-size: 11px; color: var(--text-muted); }
+
+        .sidebar-section-header {
+            padding: 12px 16px 6px;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--text-dim);
+        }
+
+        #search-wrap { padding: 0 10px 8px; }
+        #search {
+            width: 100%;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 7px 10px;
+            color: var(--text);
+            font-size: 12px;
+            font-family: inherit;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        #search:focus { border-color: var(--accent); }
+        #search::placeholder { color: var(--text-dim); }
+
+        #file-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 4px 8px;
+        }
+
+        .folder-tag {
+            padding: 8px 8px 3px;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--text-dim);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .folder-tag::before {
+            content: '';
+            width: 3px; height: 3px;
+            border-radius: 50%;
+            background: var(--text-dim);
+        }
+
+        .file-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 10px;
+            border-radius: 7px;
+            cursor: pointer;
+            transition: background 0.12s;
+            user-select: none;
+        }
+        .file-item:hover  { background: rgba(255,255,255,0.04); }
+        .file-item.active { background: var(--accent-glow); }
+        .file-item.active .fname { color: #818cf8; }
+
+        .ficon { width: 14px; height: 14px; color: var(--text-dim); flex-shrink: 0; }
+        .fname { font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        /* Points panel */
+        .points-panel {
+            border-top: 1px solid var(--border);
+            padding: 10px;
+            flex-shrink: 0;
+        }
+
+        .points-title {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--text-dim);
+            margin-bottom: 8px;
+        }
+
+        #points-list { display: flex; flex-direction: column; gap: 4px; max-height: 150px; overflow-y: auto; }
+
+        .point-entry {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            padding: 5px 8px;
+            border-radius: 6px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            font-size: 11px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .pdot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+        .pcoords { color: var(--text-muted); flex: 1; }
+        .plabel  { font-size: 9px; font-weight: 700; text-transform: uppercase; color: var(--text-dim); }
+
+        .premove {
+            background: none;
+            border: none;
+            color: var(--text-dim);
+            cursor: pointer;
+            padding: 1px 3px;
+            border-radius: 4px;
+            font-size: 15px;
+            line-height: 1;
+            transition: color 0.15s;
+        }
+        .premove:hover { color: var(--red); }
+
+        .no-points { font-size: 11px; color: var(--text-dim); padding: 4px 2px; }
+
+        /* ── Toolbar ─────────────────────────────────── */
+        #toolbar {
+            grid-column: 2;
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 0 16px;
+        }
+
+        .tb-label { font-size: 11px; font-weight: 500; color: var(--text-dim); white-space: nowrap; }
+
+        .tb-divider { width: 1px; height: 24px; background: var(--border); margin: 0 6px; }
+        .tb-spacer  { flex: 1; }
+
+        .mode-btn {
+            display: flex; align-items: center; gap: 6px;
+            padding: 6px 12px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 12px;
+            font-family: inherit;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .mode-btn:hover { border-color: var(--muted); color: var(--text); }
+        .mode-btn.fg.active { background: var(--green-glow);  border-color: var(--green); color: var(--green); }
+        .mode-btn.bg.active { background: var(--red-glow);    border-color: var(--red);   color: var(--red); }
+
+        .mdot { width: 7px; height: 7px; border-radius: 50%; }
+        .mdot-fg { background: var(--green); }
+        .mdot-bg { background: var(--red); }
+
+        .tb-key {
+            font-size: 9px;
+            font-family: 'JetBrains Mono', monospace;
+            padding: 1px 4px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            color: var(--text-dim);
+            margin-left: 2px;
+        }
+
+        .action-btn {
+            display: flex; align-items: center; gap: 6px;
+            padding: 7px 13px;
+            border-radius: 8px;
+            border: none;
+            font-size: 12px;
+            font-family: inherit;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .btn-generate { background: var(--accent); color: white; }
+        .btn-generate:hover:not(:disabled) { background: var(--accent-hover); box-shadow: 0 0 16px rgba(99,102,241,0.35); }
+        .btn-generate:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        .btn-ghost {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+        }
+        .btn-ghost:hover { border-color: var(--muted); color: var(--text); }
+        .btn-ghost:disabled { opacity: 0.35; cursor: not-allowed; }
+        .btn-ghost.save:hover:not(:disabled) { border-color: var(--green); color: var(--green); }
+
+        /* Confidence pill */
+        #conf-pill {
+            display: flex; align-items: center; gap: 8px;
+            padding: 5px 11px;
+            border-radius: 20px;
+            border: 1px solid var(--border);
+            background: var(--bg);
+            font-size: 11px;
+            font-family: 'JetBrains Mono', monospace;
+            min-width: 130px;
+        }
+
+        .conf-label { color: var(--text-dim); }
+        #conf-bar-wrap { flex: 1; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+        #conf-bar { height: 100%; width: 0%; border-radius: 2px; transition: width 0.5s, background 0.4s; }
+        #conf-val { color: var(--text); font-weight: 500; min-width: 38px; text-align: right; }
+
+        /* ── Canvas area ─────────────────────────────── */
+        #canvas-area {
+            grid-column: 2;
+            grid-row: 2;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--bg);
+            background-image:
+                radial-gradient(ellipse at 15% 60%, rgba(99,102,241,0.05) 0%, transparent 55%),
+                radial-gradient(ellipse at 85% 20%, rgba(99,102,241,0.04) 0%, transparent 55%);
+            overflow: hidden;
+            position: relative;
+        }
+
+        #empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+            pointer-events: none;
+        }
+
+        .empty-icon {
+            width: 60px; height: 60px;
+            color: var(--text-dim);
+            opacity: 0.25;
+        }
+
+        .empty-title { font-size: 15px; font-weight: 600; color: var(--text-dim); opacity: 0.4; }
+        .empty-sub   { font-size: 12px; color: var(--text-dim); opacity: 0.3; }
+
+        #canvas {
+            display: none;
+            max-width: calc(100% - 24px);
+            max-height: calc(100% - 24px);
+            cursor: crosshair;
+            border-radius: 4px;
+            box-shadow:
+                0 0 0 1px rgba(255,255,255,0.04),
+                0 24px 64px rgba(0,0,0,0.6),
+                0 0 80px rgba(99,102,241,0.05);
+        }
+
+        /* Loading overlay */
+        #loading {
+            display: none;
+            position: absolute;
+            inset: 0;
+            background: rgba(9,9,11,0.72);
+            backdrop-filter: blur(6px);
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 14px;
+            z-index: 20;
+        }
+        #loading.on { display: flex; }
+
+        .spinner {
+            width: 38px; height: 38px;
+            border: 3px solid rgba(99,102,241,0.2);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.75s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .loading-sub { font-size: 12px; color: var(--text-dim); }
+
+        /* ── Status bar ─────────────────────────────── */
+        #statusbar {
+            grid-column: 2;
+            background: var(--surface);
+            border-top: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            padding: 0 14px;
+        }
+
+        .st { display: flex; align-items: center; gap: 6px; font-size: 10px; color: var(--text-dim); font-family: 'JetBrains Mono', monospace; }
+
+        .st-pulse {
+            width: 6px; height: 6px; border-radius: 50%;
+            background: var(--green);
+            animation: pulse 2.5s ease-in-out infinite;
+        }
+        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.35} }
+
+        /* ── Toast ──────────────────────────────────── */
+        #toast {
+            position: fixed;
+            bottom: 50px; right: 18px;
+            padding: 10px 16px;
+            border-radius: 10px;
+            font-size: 12px;
+            font-weight: 500;
+            z-index: 99;
+            transform: translateY(12px);
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.25s ease;
+        }
+        #toast.show { transform: translateY(0); opacity: 1; }
+        #toast.ok  { background: rgba(34,197,94,0.12); border: 1px solid rgba(34,197,94,0.28); color: #4ade80; }
+        #toast.err { background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.28); color: #f87171; }
+
+        /* ── Scrollbar ──────────────────────────────── */
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 3px; }
+    </style>
+</head>
+<body>
+<div id="app">
+
+    <!-- ══════════════════════════════════════════
+         SIDEBAR
+    ══════════════════════════════════════════════ -->
+    <aside id="sidebar">
+        <div class="sidebar-brand">
+            <div class="brand-icon">✦</div>
+            <div class="brand-text">
+                <div class="brand-title">Segmentation Studio</div>
+                <div class="brand-sub">SAM 2 · Comics Reborn</div>
+            </div>
+        </div>
+
+        <div class="sidebar-section-header">Panel Library</div>
+        <div id="search-wrap">
+            <input type="text" id="search" placeholder="Search panels…" autocomplete="off" />
+        </div>
+        <div id="file-list">
+            <p class="no-points" style="padding:12px">Loading images…</p>
+        </div>
+
+        <div class="points-panel">
+            <div class="points-title">🎯 Active Prompts</div>
+            <div id="points-list">
+                <p class="no-points">No points placed yet</p>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ══════════════════════════════════════════
+         TOOLBAR
+    ══════════════════════════════════════════════ -->
+    <header id="toolbar">
+        <span class="tb-label">Mode</span>
+
+        <button id="btn-fg" class="mode-btn fg active" onclick="setMode(1)">
+            <span class="mdot mdot-fg"></span> Foreground
+            <span class="tb-key">F</span>
+        </button>
+        <button id="btn-bg" class="mode-btn bg" onclick="setMode(0)">
+            <span class="mdot mdot-bg"></span> Background
+            <span class="tb-key">B</span>
+        </button>
+
+        <div class="tb-divider"></div>
+
+        <button id="btn-gen" class="action-btn btn-generate" onclick="generateMask()" disabled>
+            <!-- play icon -->
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            Generate Mask
+            <span class="tb-key">↵</span>
+        </button>
+
+        <button class="action-btn btn-ghost" onclick="clearPoints()">
+            <!-- x icon -->
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            Clear
+            <span class="tb-key">Esc</span>
+        </button>
+
+        <button id="btn-save" class="action-btn btn-ghost save" onclick="saveMask()" disabled>
+            <!-- download icon -->
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Save Mask
+        </button>
+
+        <div class="tb-spacer"></div>
+
+        <!-- Confidence bar pill -->
+        <div id="conf-pill">
+            <span class="conf-label">Confidence</span>
+            <div id="conf-bar-wrap"><div id="conf-bar"></div></div>
+            <span id="conf-val">—</span>
+        </div>
+    </header>
+
+    <!-- ══════════════════════════════════════════
+         CANVAS AREA
+    ══════════════════════════════════════════════ -->
+    <main id="canvas-area">
+        <div id="empty-state">
+            <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
+                <rect x="3" y="3" width="18" height="18" rx="2"/>
+                <path d="M3 9l4-4 4 4 4-4 4 4"/>
+                <circle cx="8.5" cy="14.5" r="1.5"/>
+            </svg>
+            <p class="empty-title">No panel selected</p>
+            <p class="empty-sub">Pick an image from the sidebar to begin</p>
+        </div>
+        <canvas id="canvas"></canvas>
+
+        <div id="loading">
+            <div class="spinner"></div>
+            <p class="loading-sub">Running SAM 2 on GPU…</p>
+        </div>
+    </main>
+
+    <!-- ══════════════════════════════════════════
+         STATUS BAR
+    ══════════════════════════════════════════════ -->
+    <footer id="statusbar">
+        <div class="st"><div class="st-pulse"></div><span id="st-model">SAM 2 · Hiera Small · Ready</span></div>
+        <div class="st"><span id="st-image">No image</span></div>
+        <div class="st"><span id="st-dims">—</span></div>
+        <div class="st" style="margin-left:auto"><span id="st-cursor">cursor —</span></div>
+        <div class="st"><span id="st-pts">0 points</span></div>
+    </footer>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ────────────────────────────────────────────────────────────
+// State
+// ────────────────────────────────────────────────────────────
+let currentMode      = 1;     // 1 = FG (green),  0 = BG (red)
+let points           = [];    // [{x, y, label}]
+let currentImagePath = null;
+let baseImage        = null;  // HTMLImageElement
+let maskOverlay      = null;  // ImageData (full blended composite)
+let lastMaskB64      = null;  // raw binary mask for saving
+let allImages        = [];
+
+const canvas = document.getElementById('canvas');
+const ctx    = canvas.getContext('2d');
+
+// ────────────────────────────────────────────────────────────
+// Boot
+// ────────────────────────────────────────────────────────────
+(async () => {
+    await loadImageList();
+    document.getElementById('search').addEventListener('input', () => renderList());
+})();
+
+// ────────────────────────────────────────────────────────────
+// Image library
+// ────────────────────────────────────────────────────────────
+async function loadImageList() {
+    try {
+        const res  = await fetch('/api/images');
+        const data = await res.json();
+        allImages  = data.images;
+        renderList();
+    } catch {
+        document.getElementById('file-list').innerHTML =
+            '<p class="no-points" style="padding:12px;color:#ef4444">Could not reach server</p>';
+    }
+}
+
+function renderList() {
+    const q       = document.getElementById('search').value.toLowerCase();
+    const filtered = q ? allImages.filter(i => i.name.toLowerCase().includes(q)) : allImages;
+
+    if (!filtered.length) {
+        document.getElementById('file-list').innerHTML = '<p class="no-points" style="padding:12px">No images found</p>';
+        return;
+    }
+
+    // Group by folder
+    const grouped = {};
+    filtered.forEach(img => {
+        (grouped[img.folder] = grouped[img.folder] || []).push(img);
+    });
+
+    document.getElementById('file-list').innerHTML = Object.entries(grouped).map(([folder, imgs]) => `
+        <div class="folder-tag">${folder}</div>
+        ${imgs.map(img => `
+            <div class="file-item ${img.path === currentImagePath ? 'active' : ''}"
+                 onclick="selectPanel('${img.path}', '${img.name}')">
+                <svg class="ficon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <rect x="3" y="3" width="18" height="18" rx="2"/>
+                    <circle cx="8.5" cy="8.5" r="1.5"/>
+                    <polyline points="21 15 16 10 5 21"/>
+                </svg>
+                <span class="fname">${img.name}</span>
+            </div>
+        `).join('')}
+    `).join('');
+}
+
+// ────────────────────────────────────────────────────────────
+// Panel selection
+// ────────────────────────────────────────────────────────────
+async function selectPanel(path, name) {
+    currentImagePath = path;
+    clearPoints(/* silent */ true);
+    maskOverlay = null;
+    lastMaskB64 = null;
+    document.getElementById('btn-save').disabled = true;
+    setConfidence(null);
+
+    renderList();  // update active highlight
+
+    baseImage = new Image();
+    baseImage.onload = () => {
+        canvas.width  = baseImage.naturalWidth;
+        canvas.height = baseImage.naturalHeight;
+        document.getElementById('empty-state').style.display = 'none';
+        canvas.style.display = 'block';
+        document.getElementById('st-image').textContent = name;
+        document.getElementById('st-dims').textContent  = `${baseImage.naturalWidth} × ${baseImage.naturalHeight}`;
+        redraw();
+    };
+    baseImage.onerror = () => toast('Failed to load image.', 'err');
+    baseImage.src = `/api/image?path=${encodeURIComponent(path)}`;
+}
+
+// ────────────────────────────────────────────────────────────
+// Canvas drawing
+// ────────────────────────────────────────────────────────────
+function redraw() {
+    if (!baseImage) return;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (maskOverlay) {
+        // maskOverlay already has the base image blended in
+        ctx.putImageData(maskOverlay, 0, 0);
+    } else {
+        ctx.drawImage(baseImage, 0, 0);
+    }
+
+    // Draw point prompts on top
+    points.forEach((p, i) => {
+        const fg    = p.label === 1;
+        const color = fg ? '#22c55e' : '#ef4444';
+        const glow  = fg ? 'rgba(34,197,94,0.35)' : 'rgba(239,68,68,0.35)';
+
+        // Glow halo
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 14, 0, Math.PI * 2);
+        ctx.fillStyle = glow;
+        ctx.fill();
+
+        // Main dot
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 8, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+
+        // White ring
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 8, 0, Math.PI * 2);
+        ctx.strokeStyle = 'white';
+        ctx.lineWidth   = 2;
+        ctx.stroke();
+
+        // Number label
+        ctx.fillStyle    = 'white';
+        ctx.font         = 'bold 8px Inter, sans-serif';
+        ctx.textAlign    = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(i + 1), p.x, p.y);
+    });
+}
+
+// ────────────────────────────────────────────────────────────
+// Mask overlay compositing
+// ────────────────────────────────────────────────────────────
+function buildOverlay(maskB64) {
+    return new Promise(resolve => {
+        const maskImg   = new Image();
+        maskImg.onload = () => {
+            // Draw base image, read pixels
+            ctx.drawImage(baseImage, 0, 0);
+            const base = ctx.getImageData(0, 0, canvas.width, canvas.height);
+
+            // Draw mask to offscreen canvas, read pixels
+            const off  = document.createElement('canvas');
+            off.width  = canvas.width;
+            off.height = canvas.height;
+            off.getContext('2d').drawImage(maskImg, 0, 0);
+            const mask = off.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+
+            // Blend: masked pixels → indigo tint overlay
+            for (let i = 0; i < mask.data.length; i += 4) {
+                if (mask.data[i] > 128) {
+                    base.data[i]     = (base.data[i]     * 0.5 + 99  * 0.5) | 0;
+                    base.data[i + 1] = (base.data[i + 1] * 0.5 + 102 * 0.5) | 0;
+                    base.data[i + 2] = (base.data[i + 2] * 0.4 + 241 * 0.6) | 0;
+                }
+            }
+            maskOverlay = base;
+            resolve();
+        };
+        maskImg.src = 'data:image/png;base64,' + maskB64;
+    });
+}
+
+// ────────────────────────────────────────────────────────────
+// Segmentation
+// ────────────────────────────────────────────────────────────
+async function generateMask() {
+    if (!currentImagePath || points.length === 0) return;
+
+    setLoading(true);
+    try {
+        const res = await fetch('/api/segment', {
+            method:  'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body:    JSON.stringify({ image_path: currentImagePath, points })
+        });
+
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || `Server error ${res.status}`);
+        }
+
+        const data = await res.json();
+        lastMaskB64 = data.mask_base64;
+
+        setConfidence(data.score);
+        await buildOverlay(data.mask_base64);
+        redraw();
+
+        document.getElementById('btn-save').disabled = false;
+        toast(`Mask generated — ${(data.score * 100).toFixed(1)}% confidence`, 'ok');
+
+    } catch (err) {
+        toast(err.message, 'err');
+    } finally {
+        setLoading(false);
+    }
+}
+
+// ────────────────────────────────────────────────────────────
+// Points management
+// ────────────────────────────────────────────────────────────
+function addPoint(x, y, label) {
+    points.push({ x, y, label });
+    syncPointsUI();
+    redraw();
+}
+
+function removePoint(i) {
+    points.splice(i, 1);
+    syncPointsUI();
+    redraw();
+}
+
+function clearPoints(silent = false) {
+    points       = [];
+    maskOverlay  = null;
+    lastMaskB64  = null;
+    syncPointsUI();
+    if (!silent) {
+        setConfidence(null);
+        document.getElementById('btn-save').disabled = true;
+        if (baseImage) redraw();
+    }
+}
+
+function syncPointsUI() {
+    const list = document.getElementById('points-list');
+    const n    = points.length;
+
+    document.getElementById('btn-gen').disabled = n === 0;
+    document.getElementById('st-pts').textContent = `${n} point${n !== 1 ? 's' : ''}`;
+
+    if (n === 0) {
+        list.innerHTML = '<p class="no-points">No points placed yet</p>';
+        return;
+    }
+
+    list.innerHTML = points.map((p, i) => `
+        <div class="point-entry">
+            <span class="pdot" style="background:${p.label===1?'#22c55e':'#ef4444'}"></span>
+            <span class="pcoords">${p.x}, ${p.y}</span>
+            <span class="plabel">${p.label===1?'FG':'BG'}</span>
+            <button class="premove" onclick="removePoint(${i})" title="Remove">×</button>
+        </div>
+    `).join('');
+}
+
+// ────────────────────────────────────────────────────────────
+// Mode toggle
+// ────────────────────────────────────────────────────────────
+function setMode(m) {
+    currentMode = m;
+    document.getElementById('btn-fg').classList.toggle('active', m === 1);
+    document.getElementById('btn-bg').classList.toggle('active', m === 0);
+}
+
+// ────────────────────────────────────────────────────────────
+// Save mask
+// ────────────────────────────────────────────────────────────
+function saveMask() {
+    if (!lastMaskB64) return;
+    const base = currentImagePath ? currentImagePath.split('/').pop().replace(/\.[^.]+$/, '') : 'panel';
+    const link = document.createElement('a');
+    link.download = `mask_${base}_${Date.now()}.png`;
+    link.href     = 'data:image/png;base64,' + lastMaskB64;
+    link.click();
+    toast('Binary mask saved!', 'ok');
+}
+
+// ────────────────────────────────────────────────────────────
+// Canvas events
+// ────────────────────────────────────────────────────────────
+canvas.addEventListener('click', e => {
+    if (!baseImage) return;
+    const r  = canvas.getBoundingClientRect();
+    const sx = canvas.width  / r.width;
+    const sy = canvas.height / r.height;
+    addPoint(
+        Math.round((e.clientX - r.left) * sx),
+        Math.round((e.clientY - r.top)  * sy),
+        currentMode
+    );
+});
+
+canvas.addEventListener('mousemove', e => {
+    if (!baseImage) return;
+    const r  = canvas.getBoundingClientRect();
+    const sx = canvas.width  / r.width;
+    const sy = canvas.height / r.height;
+    const x  = Math.round((e.clientX - r.left) * sx);
+    const y  = Math.round((e.clientY - r.top)  * sy);
+    document.getElementById('st-cursor').textContent = `cursor ${x}, ${y}`;
+});
+
+canvas.addEventListener('mouseleave', () => {
+    document.getElementById('st-cursor').textContent = 'cursor —';
+});
+
+// Right-click = quick-toggle mode
+canvas.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    setMode(currentMode === 1 ? 0 : 1);
+});
+
+// ────────────────────────────────────────────────────────────
+// Keyboard shortcuts
+// ────────────────────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'f' || e.key === 'F')  setMode(1);
+    if (e.key === 'b' || e.key === 'B')  setMode(0);
+    if (e.key === 'Enter')               generateMask();
+    if (e.key === 'Escape')              clearPoints();
+    if (e.key === 'z' && (e.ctrlKey || e.metaKey)) { removePoint(points.length - 1); }
+});
+
+// ────────────────────────────────────────────────────────────
+// Utilities
+// ────────────────────────────────────────────────────────────
+function setLoading(on) {
+    document.getElementById('loading').classList.toggle('on', on);
+    document.getElementById('btn-gen').disabled = on || points.length === 0;
+}
+
+function setConfidence(score) {
+    const val = document.getElementById('conf-val');
+    const bar = document.getElementById('conf-bar');
+    if (score === null) {
+        val.textContent = '—';
+        bar.style.width      = '0%';
+        bar.style.background = '#3f3f46';
+        return;
+    }
+    const pct = (score * 100).toFixed(1);
+    val.textContent = `${pct}%`;
+    bar.style.width      = `${pct}%`;
+    bar.style.background = score > 0.85 ? '#22c55e' : score > 0.6 ? '#f59e0b' : '#ef4444';
+}
+
+function toast(msg, type = 'ok') {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.className   = `show ${type}`;
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.className = '', 3000);
+}
+</script>
+</body>
+</html>
