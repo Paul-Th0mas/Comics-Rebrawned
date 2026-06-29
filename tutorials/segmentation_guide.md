@@ -1,6 +1,6 @@
 # Webtoon Region Segmentation Guide: Working with SAM 2
 
-This guide walks you through setting up and using Segment Anything Model 2 (SAM 2) with the custom script [segment_regions.py](file:///Ubuntu-24.04/home/paul/projects/Comics-Reborn/segment_regions.py) to segment and isolate elements of your line art panels (such as hair, clothing, skin, and backgrounds) for coloring.
+This guide walks you through setting up and using Segment Anything Model 2 (SAM 2) with the custom script [segment_regions.py](file:///Ubuntu-24.04/home/paul/projects/Comics-Reborn/tutorials/segment_regions.py) to segment and isolate elements of your line art panels (such as hair, clothing, skin, and backgrounds) for coloring.
 
 Isolating these regions prevents color bleed and allows for clean, character-consistent localized color filling.
 
@@ -72,7 +72,7 @@ If the weights file is not already in your `weights/` directory, download it by 
 
 ## 3. Running `segment_regions.py`
 
-The script [segment_regions.py](file:///Ubuntu-24.04/home/paul/projects/Comics-Reborn/segment_regions.py) supports two operation modes:
+The script [segment_regions.py](file:///Ubuntu-24.04/home/paul/projects/Comics-Reborn/tutorials/segment_regions.py) supports two operation modes:
 1. **Automatic (`auto`)**: Segments the entire image automatically and saves all detected regions as separate masks.
 2. **Interactive (`interactive`)**: Segments a specific element using coordinate prompt points (foreground and background anchors).
 
@@ -80,7 +80,7 @@ The script [segment_regions.py](file:///Ubuntu-24.04/home/paul/projects/Comics-R
 In this mode, SAM 2 scans the image and extracts all closed-loop regions, sorting them from largest to smallest.
 
 ```bash
-python segment_regions.py \
+python tutorials/segment_regions.py \
   -i outputs/panel_final_lines.png \
   -o outputs/masks_auto \
   --mode auto \
@@ -103,7 +103,7 @@ The command creates `outputs/masks_auto/` containing binary PNG masks named `reg
 Interactive mode uses point prompts to isolate a single region (e.g. only the hair, or only a specific clothing item).
 
 ```bash
-python segment_regions.py \
+python tutorials/segment_regions.py \
   -i outputs/panel_final_lines.png \
   -o outputs/masks_interactive \
   --mode interactive \
@@ -123,7 +123,7 @@ If a mask is leaking into neighboring areas, you can add extra points to refine 
 * Add a **background** prompt (`--label 0`) on the leaking area to subtract it.
 
 ```bash
-python segment_regions.py \
+python tutorials/segment_regions.py \
   -i outputs/panel_final_lines.png \
   -o outputs/masks_interactive \
   --mode interactive \

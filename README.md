@@ -4,7 +4,7 @@ An automated and interactive pipeline for high-fidelity webtoon panel refinement
 
 ---
 
-## 📂 Project Directory Structure
+## Project Directory Structure
 
 Following standard FastAPI conventions and keeping the workspace clean:
 
@@ -28,12 +28,12 @@ Comics-Reborn/
 │
 ├── weights/                 # Model weight checkpoints (ignored by Git)
 ├── inputs/                  # Raw and intermediate test panel files (ignored by Git)
-└── outputs/                 # Upscaled outputs and generated masks (ignored by Git)
+└── outputs/                 # Output panels/masks (ignored by Git)
 ```
 
 ---
 
-## ⚡ Quick Start: Setting Up & Running
+## Quick Start: Setting Up & Running
 
 Detailed step-by-step setup guides can be found in [pipeline_guide.md](file:///Ubuntu-24.04/home/paul/projects/Comics-Reborn/tutorials/pipeline_guide.md) and [segmentation_guide.md](file:///Ubuntu-24.04/home/paul/projects/Comics-Reborn/tutorials/segmentation_guide.md). Below is the quick-start reference.
 
@@ -63,7 +63,7 @@ cd ..
 
 ---
 
-## 🎨 How to Run the Pipeline
+## How to Run the Pipeline
 
 ### Step A: Clean and Binarize
 Extract clean black lines from raw, shaded comic scans or pencil sketches:
@@ -86,7 +86,7 @@ Open **[http://localhost:8000](http://localhost:8000)** in your browser to start
 
 ---
 
-## 🎮 Segmentation Studio Web UI Keyboard Shortcuts
+## Segmentation Studio Web UI Keyboard Shortcuts
 
 Inside the Web UI canvas:
 * `F` — Switch to **Foreground** prompt (green dot)
