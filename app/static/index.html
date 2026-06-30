@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SAM 2 — Segmentation Studio</title>
+    <title>Comics-Reborn Studio</title>
+    <meta name="description" content="Two-mode pipeline: clean and upscale raw panels, then interactively segment them with SAM 2.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <style>
@@ -26,6 +27,7 @@
             --red:          #ef4444;
             --red-glow:     rgba(239,68,68,0.18);
             --amber:        #f59e0b;
+            --amber-glow:   rgba(245,158,11,0.18);
             --sidebar-w:    268px;
             --toolbar-h:    60px;
             --status-h:     34px;
@@ -33,7 +35,7 @@
 
         html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; font-size: 13px; overflow: hidden; }
 
-        /* ── Grid layout ─────────────────────────────── */
+        /* ── Grid layout ───────────────────────────── */
         #app {
             display: grid;
             grid-template-columns: var(--sidebar-w) 1fr;
@@ -41,7 +43,7 @@
             height: 100vh;
         }
 
-        /* ── Sidebar ──────────────────────────────────── */
+        /* ── Sidebar ───────────────────────────────── */
         #sidebar {
             grid-row: 1 / 4;
             background: var(--surface);
@@ -53,12 +55,10 @@
 
         .sidebar-brand {
             padding: 14px 16px 10px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
+            display: flex; align-items: center; gap: 10px;
             border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
         }
-
         .brand-icon {
             width: 28px; height: 28px;
             background: linear-gradient(135deg, var(--accent), #818cf8);
@@ -66,17 +66,14 @@
             display: flex; align-items: center; justify-content: center;
             font-size: 14px; flex-shrink: 0;
         }
-
         .brand-text { line-height: 1.2; }
-        .brand-title { font-size: 13px; font-weight: 600; color: var(--text); }
+        .brand-title { font-size: 13px; font-weight: 600; }
         .brand-sub   { font-size: 11px; color: var(--text-muted); }
 
         .sidebar-section-header {
             padding: 12px 16px 6px;
-            font-size: 10px;
-            font-weight: 700;
-            letter-spacing: 0.1em;
-            text-transform: uppercase;
+            font-size: 10px; font-weight: 700;
+            letter-spacing: 0.1em; text-transform: uppercase;
             color: var(--text-dim);
         }
 
@@ -87,174 +84,116 @@
             border: 1px solid var(--border);
             border-radius: 8px;
             padding: 7px 10px;
-            color: var(--text);
-            font-size: 12px;
-            font-family: inherit;
-            outline: none;
-            transition: border-color 0.2s;
+            color: var(--text); font-size: 12px; font-family: inherit;
+            outline: none; transition: border-color 0.2s;
         }
         #search:focus { border-color: var(--accent); }
         #search::placeholder { color: var(--text-dim); }
 
-        #file-list {
-            flex: 1;
-            overflow-y: auto;
-            padding: 4px 8px;
-        }
+        #file-list { flex: 1; overflow-y: auto; padding: 4px 8px; }
 
         .folder-tag {
             padding: 8px 8px 3px;
-            font-size: 10px;
-            font-weight: 700;
-            letter-spacing: 0.1em;
-            text-transform: uppercase;
+            font-size: 10px; font-weight: 700;
+            letter-spacing: 0.1em; text-transform: uppercase;
             color: var(--text-dim);
-            display: flex;
-            align-items: center;
-            gap: 6px;
+            display: flex; align-items: center; gap: 6px;
         }
-
-        .folder-tag::before {
-            content: '';
-            width: 3px; height: 3px;
-            border-radius: 50%;
-            background: var(--text-dim);
-        }
+        .folder-tag::before { content: ''; width: 3px; height: 3px; border-radius: 50%; background: var(--text-dim); }
 
         .file-item {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            padding: 7px 10px;
-            border-radius: 7px;
-            cursor: pointer;
-            transition: background 0.12s;
-            user-select: none;
+            display: flex; align-items: center; gap: 8px;
+            padding: 7px 10px; border-radius: 7px;
+            cursor: pointer; transition: background 0.12s; user-select: none;
         }
         .file-item:hover  { background: rgba(255,255,255,0.04); }
         .file-item.active { background: var(--accent-glow); }
         .file-item.active .fname { color: #818cf8; }
-
         .ficon { width: 14px; height: 14px; color: var(--text-dim); flex-shrink: 0; }
         .fname { font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-        /* Points panel */
-        .points-panel {
-            border-top: 1px solid var(--border);
-            padding: 10px;
-            flex-shrink: 0;
-        }
-
+        /* Points panel (segment mode only) */
+        .points-panel { border-top: 1px solid var(--border); padding: 10px; flex-shrink: 0; }
         .points-title {
-            font-size: 10px;
-            font-weight: 700;
-            letter-spacing: 0.1em;
-            text-transform: uppercase;
-            color: var(--text-dim);
-            margin-bottom: 8px;
+            font-size: 10px; font-weight: 700;
+            letter-spacing: 0.1em; text-transform: uppercase;
+            color: var(--text-dim); margin-bottom: 8px;
         }
-
         #points-list { display: flex; flex-direction: column; gap: 4px; max-height: 150px; overflow-y: auto; }
-
         .point-entry {
-            display: flex;
-            align-items: center;
-            gap: 7px;
-            padding: 5px 8px;
-            border-radius: 6px;
-            background: var(--bg);
-            border: 1px solid var(--border);
-            font-size: 11px;
-            font-family: 'JetBrains Mono', monospace;
+            display: flex; align-items: center; gap: 7px;
+            padding: 5px 8px; border-radius: 6px;
+            background: var(--bg); border: 1px solid var(--border);
+            font-size: 11px; font-family: 'JetBrains Mono', monospace;
         }
-
         .pdot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
         .pcoords { color: var(--text-muted); flex: 1; }
         .plabel  { font-size: 9px; font-weight: 700; text-transform: uppercase; color: var(--text-dim); }
-
-        .premove {
-            background: none;
-            border: none;
-            color: var(--text-dim);
-            cursor: pointer;
-            padding: 1px 3px;
-            border-radius: 4px;
-            font-size: 15px;
-            line-height: 1;
-            transition: color 0.15s;
-        }
+        .premove { background: none; border: none; color: var(--text-dim); cursor: pointer; padding: 1px 3px; border-radius: 4px; font-size: 15px; line-height: 1; transition: color 0.15s; }
         .premove:hover { color: var(--red); }
-
         .no-points { font-size: 11px; color: var(--text-dim); padding: 4px 2px; }
 
-        /* ── Toolbar ─────────────────────────────────── */
+        /* ── Toolbar ─────────────────────────────── */
         #toolbar {
             grid-column: 2;
             background: var(--surface);
             border-bottom: 1px solid var(--border);
-            display: flex;
-            align-items: center;
-            gap: 6px;
+            display: flex; align-items: center; gap: 6px;
             padding: 0 16px;
         }
 
-        .tb-label { font-size: 11px; font-weight: 500; color: var(--text-dim); white-space: nowrap; }
+        /* Mode switcher tabs */
+        .mode-tabs { display: flex; gap: 3px; background: var(--bg); padding: 4px; border-radius: 10px; border: 1px solid var(--border); }
+        .mode-tab {
+            display: flex; align-items: center; gap: 6px;
+            padding: 5px 12px; border-radius: 7px;
+            border: none; background: transparent;
+            color: var(--text-dim); font-size: 12px; font-family: inherit; font-weight: 500;
+            cursor: pointer; transition: all 0.15s;
+        }
+        .mode-tab:hover { color: var(--text); }
+        .mode-tab.active-process { background: var(--amber-glow); color: var(--amber); }
+        .mode-tab.active-segment { background: var(--accent-glow); color: #818cf8; }
 
         .tb-divider { width: 1px; height: 24px; background: var(--border); margin: 0 6px; }
         .tb-spacer  { flex: 1; }
+        .tb-label { font-size: 11px; font-weight: 500; color: var(--text-dim); white-space: nowrap; }
 
         .mode-btn {
             display: flex; align-items: center; gap: 6px;
-            padding: 6px 12px;
-            border-radius: 8px;
-            border: 1px solid var(--border);
-            background: transparent;
-            color: var(--text-muted);
-            font-size: 12px;
-            font-family: inherit;
-            font-weight: 500;
-            cursor: pointer;
-            transition: all 0.15s;
+            padding: 6px 12px; border-radius: 8px;
+            border: 1px solid var(--border); background: transparent;
+            color: var(--text-muted); font-size: 12px; font-family: inherit; font-weight: 500;
+            cursor: pointer; transition: all 0.15s;
         }
         .mode-btn:hover { border-color: var(--muted); color: var(--text); }
-        .mode-btn.fg.active { background: var(--green-glow);  border-color: var(--green); color: var(--green); }
-        .mode-btn.bg.active { background: var(--red-glow);    border-color: var(--red);   color: var(--red); }
-
+        .mode-btn.fg.active { background: var(--green-glow); border-color: var(--green); color: var(--green); }
+        .mode-btn.bg.active { background: var(--red-glow); border-color: var(--red); color: var(--red); }
         .mdot { width: 7px; height: 7px; border-radius: 50%; }
         .mdot-fg { background: var(--green); }
         .mdot-bg { background: var(--red); }
 
         .tb-key {
-            font-size: 9px;
-            font-family: 'JetBrains Mono', monospace;
-            padding: 1px 4px;
-            border: 1px solid var(--border);
-            border-radius: 4px;
-            color: var(--text-dim);
-            margin-left: 2px;
+            font-size: 9px; font-family: 'JetBrains Mono', monospace;
+            padding: 1px 4px; border: 1px solid var(--border);
+            border-radius: 4px; color: var(--text-dim); margin-left: 2px;
         }
 
         .action-btn {
             display: flex; align-items: center; gap: 6px;
-            padding: 7px 13px;
-            border-radius: 8px;
-            border: none;
-            font-size: 12px;
-            font-family: inherit;
-            font-weight: 500;
-            cursor: pointer;
-            transition: all 0.15s;
+            padding: 7px 13px; border-radius: 8px; border: none;
+            font-size: 12px; font-family: inherit; font-weight: 500;
+            cursor: pointer; transition: all 0.15s;
         }
+        .btn-process  { background: var(--amber); color: #09090b; }
+        .btn-process:hover:not(:disabled) { background: #d97706; box-shadow: 0 0 16px rgba(245,158,11,0.35); }
+        .btn-process:disabled { opacity: 0.4; cursor: not-allowed; }
 
         .btn-generate { background: var(--accent); color: white; }
         .btn-generate:hover:not(:disabled) { background: var(--accent-hover); box-shadow: 0 0 16px rgba(99,102,241,0.35); }
         .btn-generate:disabled { opacity: 0.4; cursor: not-allowed; }
 
-        .btn-ghost {
-            background: transparent;
-            border: 1px solid var(--border);
-            color: var(--text-muted);
-        }
+        .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--text-muted); }
         .btn-ghost:hover { border-color: var(--muted); color: var(--text); }
         .btn-ghost:disabled { opacity: 0.35; cursor: not-allowed; }
         .btn-ghost.save:hover:not(:disabled) { border-color: var(--green); color: var(--green); }
@@ -262,79 +201,120 @@
         /* Confidence pill */
         #conf-pill {
             display: flex; align-items: center; gap: 8px;
-            padding: 5px 11px;
-            border-radius: 20px;
-            border: 1px solid var(--border);
-            background: var(--bg);
-            font-size: 11px;
-            font-family: 'JetBrains Mono', monospace;
-            min-width: 130px;
+            padding: 5px 11px; border-radius: 20px;
+            border: 1px solid var(--border); background: var(--bg);
+            font-size: 11px; font-family: 'JetBrains Mono', monospace; min-width: 130px;
         }
-
         .conf-label { color: var(--text-dim); }
         #conf-bar-wrap { flex: 1; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
         #conf-bar { height: 100%; width: 0%; border-radius: 2px; transition: width 0.5s, background 0.4s; }
         #conf-val { color: var(--text); font-weight: 500; min-width: 38px; text-align: right; }
 
-        /* ── Canvas area ─────────────────────────────── */
+        /* Clean mode toggle (process mode toolbar) */
+        .clean-toggle { display: flex; gap: 2px; background: var(--bg); padding: 3px; border-radius: 8px; border: 1px solid var(--border); }
+        .clean-opt {
+            padding: 4px 10px; border-radius: 6px; border: none;
+            background: transparent; color: var(--text-dim);
+            font-size: 11px; font-family: inherit; font-weight: 500;
+            cursor: pointer; transition: all 0.12s;
+        }
+        .clean-opt.active { background: var(--amber-glow); color: var(--amber); }
+
+        /* ── Canvas area ─────────────────────────── */
         #canvas-area {
-            grid-column: 2;
-            grid-row: 2;
-            display: flex;
-            align-items: center;
-            justify-content: center;
+            grid-column: 2; grid-row: 2;
+            display: flex; align-items: center; justify-content: center;
             background: var(--bg);
             background-image:
                 radial-gradient(ellipse at 15% 60%, rgba(99,102,241,0.05) 0%, transparent 55%),
                 radial-gradient(ellipse at 85% 20%, rgba(99,102,241,0.04) 0%, transparent 55%);
-            overflow: hidden;
-            position: relative;
+            overflow: hidden; position: relative;
         }
 
-        #empty-state {
-            display: flex;
+        /* ── Process panel ──────────────────────── */
+        #process-panel {
+            display: none;
             flex-direction: column;
             align-items: center;
-            gap: 14px;
-            pointer-events: none;
+            justify-content: flex-start;
+            width: 100%; height: 100%;
+            padding: 32px;
+            gap: 24px;
+            overflow-y: auto;
         }
+        #process-panel.active { display: flex; }
 
-        .empty-icon {
-            width: 60px; height: 60px;
-            color: var(--text-dim);
-            opacity: 0.25;
+        .process-drop-zone {
+            width: 100%; max-width: 560px;
+            border: 2px dashed var(--muted);
+            border-radius: 16px;
+            padding: 40px 32px;
+            display: flex; flex-direction: column;
+            align-items: center; gap: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: rgba(255,255,255,0.01);
         }
+        .process-drop-zone:hover, .process-drop-zone.dragover {
+            border-color: var(--amber);
+            background: var(--amber-glow);
+        }
+        .drop-icon { font-size: 32px; opacity: 0.4; }
+        .drop-title { font-size: 15px; font-weight: 600; color: var(--text); }
+        .drop-sub   { font-size: 12px; color: var(--text-dim); text-align: center; }
+        .drop-ext   { font-size: 11px; color: var(--text-dim); font-family: 'JetBrains Mono', monospace; }
 
+        /* Queue list */
+        #queue-list { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 8px; }
+        .queue-item {
+            display: flex; align-items: center; gap: 10px;
+            padding: 10px 14px; border-radius: 10px;
+            background: var(--surface); border: 1px solid var(--border);
+            font-size: 12px;
+        }
+        .qi-name  { flex: 1; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .qi-badge {
+            padding: 2px 8px; border-radius: 20px; font-size: 10px; font-weight: 600;
+            white-space: nowrap; flex-shrink: 0;
+        }
+        .qi-badge.queued    { background: rgba(113,113,122,0.2); color: var(--text-dim); }
+        .qi-badge.cleaning  { background: var(--amber-glow); color: var(--amber); }
+        .qi-badge.upscaling { background: rgba(99,102,241,0.2); color: #818cf8; }
+        .qi-badge.done      { background: var(--green-glow); color: var(--green); }
+        .qi-badge.error     { background: var(--red-glow); color: var(--red); }
+        .qi-size  { font-size: 10px; color: var(--text-dim); font-family: 'JetBrains Mono', monospace; white-space: nowrap; }
+
+        /* ── Segment panel (canvas + empty state) ── */
+        #segment-panel {
+            display: none;
+            align-items: center; justify-content: center;
+            width: 100%; height: 100%; position: relative;
+        }
+        #segment-panel.active { display: flex; }
+
+        #empty-state {
+            display: flex; flex-direction: column;
+            align-items: center; gap: 14px; pointer-events: none;
+        }
+        .empty-icon { width: 60px; height: 60px; color: var(--text-dim); opacity: 0.25; }
         .empty-title { font-size: 15px; font-weight: 600; color: var(--text-dim); opacity: 0.4; }
         .empty-sub   { font-size: 12px; color: var(--text-dim); opacity: 0.3; }
 
         #canvas {
             display: none;
-            max-width: calc(100% - 24px);
-            max-height: calc(100% - 24px);
-            cursor: crosshair;
-            border-radius: 4px;
-            box-shadow:
-                0 0 0 1px rgba(255,255,255,0.04),
-                0 24px 64px rgba(0,0,0,0.6),
-                0 0 80px rgba(99,102,241,0.05);
+            max-width: calc(100% - 24px); max-height: calc(100% - 24px);
+            cursor: crosshair; border-radius: 4px;
+            box-shadow: 0 0 0 1px rgba(255,255,255,0.04), 0 24px 64px rgba(0,0,0,0.6), 0 0 80px rgba(99,102,241,0.05);
         }
 
-        /* Loading overlay */
-        #loading {
-            display: none;
-            position: absolute;
-            inset: 0;
-            background: rgba(9,9,11,0.72);
-            backdrop-filter: blur(6px);
-            align-items: center;
-            justify-content: center;
-            flex-direction: column;
-            gap: 14px;
-            z-index: 20;
+        /* Segment loading overlay */
+        #seg-loading {
+            display: none; position: absolute; inset: 0;
+            background: rgba(9,9,11,0.72); backdrop-filter: blur(6px);
+            align-items: center; justify-content: center;
+            flex-direction: column; gap: 14px; z-index: 20;
         }
-        #loading.on { display: flex; }
-
+        #seg-loading.on { display: flex; }
         .spinner {
             width: 38px; height: 38px;
             border: 3px solid rgba(99,102,241,0.2);
@@ -343,48 +323,52 @@
             animation: spin 0.75s linear infinite;
         }
         @keyframes spin { to { transform: rotate(360deg); } }
-
         .loading-sub { font-size: 12px; color: var(--text-dim); }
 
-        /* ── Status bar ─────────────────────────────── */
+        /* ── Mode-switch overlay (full-screen) ─── */
+        #mode-overlay {
+            display: none;
+            position: fixed; inset: 0; z-index: 100;
+            background: rgba(9,9,11,0.88); backdrop-filter: blur(12px);
+            flex-direction: column; align-items: center; justify-content: center;
+            gap: 20px;
+        }
+        #mode-overlay.on { display: flex; }
+        .mode-overlay-spinner {
+            width: 52px; height: 52px;
+            border: 3px solid rgba(99,102,241,0.15);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        .mode-overlay-title { font-size: 18px; font-weight: 600; color: var(--text); }
+        .mode-overlay-sub   { font-size: 13px; color: var(--text-dim); }
+
+        /* ── Status bar ─────────────────────────── */
         #statusbar {
             grid-column: 2;
-            background: var(--surface);
-            border-top: 1px solid var(--border);
-            display: flex;
-            align-items: center;
-            gap: 20px;
-            padding: 0 14px;
+            background: var(--surface); border-top: 1px solid var(--border);
+            display: flex; align-items: center; gap: 20px; padding: 0 14px;
         }
-
         .st { display: flex; align-items: center; gap: 6px; font-size: 10px; color: var(--text-dim); font-family: 'JetBrains Mono', monospace; }
-
-        .st-pulse {
-            width: 6px; height: 6px; border-radius: 50%;
-            background: var(--green);
-            animation: pulse 2.5s ease-in-out infinite;
-        }
+        .st-pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: pulse 2.5s ease-in-out infinite; }
+        .st-pulse.amber { background: var(--amber); }
         @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.35} }
 
-        /* ── Toast ──────────────────────────────────── */
+        /* ── Toast ──────────────────────────────── */
         #toast {
-            position: fixed;
-            bottom: 50px; right: 18px;
-            padding: 10px 16px;
-            border-radius: 10px;
-            font-size: 12px;
-            font-weight: 500;
-            z-index: 99;
-            transform: translateY(12px);
-            opacity: 0;
-            pointer-events: none;
+            position: fixed; bottom: 50px; right: 18px;
+            padding: 10px 16px; border-radius: 10px;
+            font-size: 12px; font-weight: 500; z-index: 99;
+            transform: translateY(12px); opacity: 0; pointer-events: none;
             transition: all 0.25s ease;
         }
         #toast.show { transform: translateY(0); opacity: 1; }
         #toast.ok  { background: rgba(34,197,94,0.12); border: 1px solid rgba(34,197,94,0.28); color: #4ade80; }
         #toast.err { background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.28); color: #f87171; }
+        #toast.info { background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.28); color: #fbbf24; }
 
-        /* ── Scrollbar ──────────────────────────────── */
+        /* ── Scrollbar ───────────────────────────── */
         ::-webkit-scrollbar { width: 5px; }
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 3px; }
@@ -393,15 +377,15 @@
 <body>
 <div id="app">
 
-    <!-- ══════════════════════════════════════════
+    <!-- ════════════════════════════════════════
          SIDEBAR
-    ══════════════════════════════════════════════ -->
+    ════════════════════════════════════════════ -->
     <aside id="sidebar">
         <div class="sidebar-brand">
             <div class="brand-icon">✦</div>
             <div class="brand-text">
-                <div class="brand-title">Segmentation Studio</div>
-                <div class="brand-sub">SAM 2 · Comics Reborn</div>
+                <div class="brand-title">Comics-Reborn</div>
+                <div class="brand-sub">SAM 2 · Real-ESRGAN</div>
             </div>
         </div>
 
@@ -413,7 +397,8 @@
             <p class="no-points" style="padding:12px">Loading images…</p>
         </div>
 
-        <div class="points-panel">
+        <!-- Points panel — only visible in segment mode -->
+        <div class="points-panel" id="points-panel-wrap">
             <div class="points-title">Active Prompts</div>
             <div id="points-list">
                 <p class="no-points">No points placed yet</p>
@@ -421,79 +406,139 @@
         </div>
     </aside>
 
-    <!-- ══════════════════════════════════════════
+    <!-- ════════════════════════════════════════
          TOOLBAR
-    ══════════════════════════════════════════════ -->
+    ════════════════════════════════════════════ -->
     <header id="toolbar">
-        <span class="tb-label">Mode</span>
-
-        <button id="btn-fg" class="mode-btn fg active" onclick="setMode(1)">
-            <span class="mdot mdot-fg"></span> Foreground
-            <span class="tb-key">F</span>
-        </button>
-        <button id="btn-bg" class="mode-btn bg" onclick="setMode(0)">
-            <span class="mdot mdot-bg"></span> Background
-            <span class="tb-key">B</span>
-        </button>
+        <!-- Mode switcher -->
+        <div class="mode-tabs">
+            <button id="tab-process" class="mode-tab active-process" onclick="requestModeSwitch('process')" title="Upload, clean and upscale panels">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg>
+                Process
+            </button>
+            <button id="tab-segment" class="mode-tab" onclick="requestModeSwitch('segment')" title="Interactive SAM 2 segmentation">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                Segment
+            </button>
+        </div>
 
         <div class="tb-divider"></div>
 
-        <button id="btn-gen" class="action-btn btn-generate" onclick="generateMask()" disabled>
-            <!-- play icon -->
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-            Generate Mask
-            <span class="tb-key">↵</span>
-        </button>
+        <!-- Process mode controls -->
+        <div id="process-toolbar" style="display:flex;align-items:center;gap:6px;">
+            <span class="tb-label">Clean Mode</span>
+            <div class="clean-toggle">
+                <button class="clean-opt active" id="opt-binary"    onclick="setCleanMode('binary')">Binary</button>
+                <button class="clean-opt"         id="opt-grayscale" onclick="setCleanMode('grayscale')">Grayscale</button>
+            </div>
+            <label for="file-upload-trigger" class="action-btn btn-process" style="cursor:pointer;" title="Upload images to process">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                Upload &amp; Process
+            </label>
+            <input type="file" id="file-upload-trigger" accept="image/*" multiple style="display:none;" onchange="handleProcessUpload(event)">
+        </div>
 
-        <button class="action-btn btn-ghost" onclick="clearPoints()">
-            <!-- x icon -->
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            Clear
-            <span class="tb-key">Esc</span>
-        </button>
-
-        <button id="btn-save" class="action-btn btn-ghost save" onclick="saveMask()" disabled>
-            <!-- download icon -->
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            Save Mask
-        </button>
+        <!-- Segment mode controls -->
+        <div id="segment-toolbar" style="display:none;align-items:center;gap:6px;">
+            <span class="tb-label">Mode</span>
+            <button id="btn-fg" class="mode-btn fg active" onclick="setMode(1)">
+                <span class="mdot mdot-fg"></span> Foreground <span class="tb-key">F</span>
+            </button>
+            <button id="btn-bg" class="mode-btn bg" onclick="setMode(0)">
+                <span class="mdot mdot-bg"></span> Background <span class="tb-key">B</span>
+            </button>
+            <div class="tb-divider"></div>
+            <button id="btn-gen" class="action-btn btn-generate" onclick="generateMask()" disabled>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                Generate Mask <span class="tb-key">↵</span>
+            </button>
+            <button class="action-btn btn-ghost" onclick="clearPoints()">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                Clear <span class="tb-key">Esc</span>
+            </button>
+            <button id="btn-save" class="action-btn btn-ghost save" onclick="saveMask()" disabled title="Download mask to your computer">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Save Mask
+            </button>
+            <button id="btn-save-server" class="action-btn btn-ghost save" onclick="saveMaskToServer()" disabled title="Save mask to server output directory">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                Save to Output Dir
+            </button>
+            <div class="tb-divider"></div>
+            <label for="ref-upload-trigger" id="btn-ref-segment" class="action-btn btn-ghost" style="cursor:pointer;" title="Upload reference character image to automatically segment it from the panel">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M12 8v8"/><path d="M8 12h8"/></svg>
+                Auto-Segment (Ref)
+            </label>
+            <input type="file" id="ref-upload-trigger" accept="image/*" style="display:none;" onchange="handleReferenceUpload(event)">
+            <div class="tb-divider"></div>
+            <button class="action-btn btn-ghost" onclick="zoomOut()" title="Zoom Out">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <span id="zoom-val" style="font-size: 11px; font-family: 'JetBrains Mono', monospace; min-width: 40px; text-align: center; color: var(--text-muted);">100%</span>
+            <button class="action-btn btn-ghost" onclick="zoomIn()" title="Zoom In">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <button class="action-btn btn-ghost" onclick="resetZoom()" title="Reset Zoom">
+                Reset
+            </button>
+        </div>
 
         <div class="tb-spacer"></div>
 
-        <!-- Confidence bar pill -->
-        <div id="conf-pill">
+        <!-- Confidence bar (segment mode) -->
+        <div id="conf-pill" style="display:none;">
             <span class="conf-label">Confidence</span>
             <div id="conf-bar-wrap"><div id="conf-bar"></div></div>
             <span id="conf-val">—</span>
         </div>
     </header>
 
-    <!-- ══════════════════════════════════════════
+    <!-- ════════════════════════════════════════
          CANVAS AREA
-    ══════════════════════════════════════════════ -->
+    ════════════════════════════════════════════ -->
     <main id="canvas-area">
-        <div id="empty-state">
-            <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
-                <rect x="3" y="3" width="18" height="18" rx="2"/>
-                <path d="M3 9l4-4 4 4 4-4 4 4"/>
-                <circle cx="8.5" cy="14.5" r="1.5"/>
-            </svg>
-            <p class="empty-title">No panel selected</p>
-            <p class="empty-sub">Pick an image from the sidebar to begin</p>
-        </div>
-        <canvas id="canvas"></canvas>
 
-        <div id="loading">
-            <div class="spinner"></div>
-            <p class="loading-sub">Running SAM 2 on GPU…</p>
+        <!-- Process panel -->
+        <div id="process-panel" class="active">
+            <div class="process-drop-zone" id="drop-zone"
+                 onclick="document.getElementById('file-upload-trigger').click()"
+                 ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event)">
+                <div class="drop-icon">⚙</div>
+                <div class="drop-title">Upload Raw Panels</div>
+                <div class="drop-sub">Click to browse or drag-and-drop images here.<br>Each image will be automatically cleaned and upscaled.</div>
+                <div class="drop-ext">PNG · JPG · WEBP · BMP</div>
+            </div>
+            <div id="queue-list"></div>
         </div>
+
+        <!-- Segment panel -->
+        <div id="segment-panel">
+            <div id="empty-state">
+                <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
+                    <rect x="3" y="3" width="18" height="18" rx="2"/>
+                    <path d="M3 9l4-4 4 4 4-4 4 4"/>
+                    <circle cx="8.5" cy="14.5" r="1.5"/>
+                </svg>
+                <p class="empty-title">No panel selected</p>
+                <p class="empty-sub">Pick a processed image from the sidebar to begin</p>
+            </div>
+            <canvas id="canvas"></canvas>
+            <div id="seg-loading">
+                <div class="spinner"></div>
+                <p class="loading-sub">Running SAM 2 on GPU…</p>
+            </div>
+        </div>
+
     </main>
 
-    <!-- ══════════════════════════════════════════
+    <!-- ════════════════════════════════════════
          STATUS BAR
-    ══════════════════════════════════════════════ -->
+    ════════════════════════════════════════════ -->
     <footer id="statusbar">
-        <div class="st"><div class="st-pulse"></div><span id="st-model">SAM 2 · Hiera Small · Ready</span></div>
+        <div class="st">
+            <div class="st-pulse" id="st-pulse"></div>
+            <span id="st-model">Loading…</span>
+        </div>
         <div class="st"><span id="st-image">No image</span></div>
         <div class="st"><span id="st-dims">—</span></div>
         <div class="st" style="margin-left:auto"><span id="st-cursor">cursor —</span></div>
@@ -501,34 +546,228 @@
     </footer>
 </div>
 
+<!-- Mode-switch overlay -->
+<div id="mode-overlay">
+    <div class="mode-overlay-spinner"></div>
+    <div class="mode-overlay-title" id="overlay-title">Switching Mode…</div>
+    <div class="mode-overlay-sub"  id="overlay-sub">Loading model onto GPU, please wait</div>
+</div>
+
 <div id="toast"></div>
 
 <script>
-// ────────────────────────────────────────────────────────────
+// ──────────────────────────────────────────────────────────
 // State
-// ────────────────────────────────────────────────────────────
-let currentMode      = 1;     // 1 = FG (green),  0 = BG (red)
-let points           = [];    // [{x, y, label}]
+// ──────────────────────────────────────────────────────────
+let appMode          = 'process'; // 'process' | 'segment'
+let cleanMode        = 'binary';  // 'binary' | 'grayscale'
+let currentMode      = 1;         // SAM mode: 1=FG, 0=BG
+let points           = [];
 let currentImagePath = null;
-let baseImage        = null;  // HTMLImageElement
-let maskOverlay      = null;  // ImageData (full blended composite)
-let lastMaskB64      = null;  // raw binary mask for saving
+let baseImage        = null;
+let maskOverlay      = null;
+let lastMaskB64      = null;
 let allImages        = [];
+
+// Zoom and Pan State
+let zoomScale   = 1.0;
+let panX        = 0;
+let panY        = 0;
+let isPanning   = false;
+let wasPanning  = false;
+let startPanX   = 0;
+let startPanY   = 0;
+let spacePressed = false;
 
 const canvas = document.getElementById('canvas');
 const ctx    = canvas.getContext('2d');
 
-// ────────────────────────────────────────────────────────────
+// ──────────────────────────────────────────────────────────
 // Boot
-// ────────────────────────────────────────────────────────────
+// ──────────────────────────────────────────────────────────
 (async () => {
     await loadImageList();
+    await syncModeFromServer();
     document.getElementById('search').addEventListener('input', () => renderList());
 })();
 
-// ────────────────────────────────────────────────────────────
+// ──────────────────────────────────────────────────────────
+// Mode management
+// ──────────────────────────────────────────────────────────
+async function syncModeFromServer() {
+    try {
+        const res  = await fetch('/api/mode');
+        const data = await res.json();
+        applyMode(data.mode, false);
+        updateStatusBar(data);
+    } catch { /* server may still be starting */ }
+}
+
+function applyMode(mode, updateStatus = true) {
+    appMode = mode;
+
+    const isProcess = mode === 'process';
+    const isSegment = mode === 'segment';
+
+    // Tab highlight
+    document.getElementById('tab-process').className = 'mode-tab' + (isProcess ? ' active-process' : '');
+    document.getElementById('tab-segment').className = 'mode-tab' + (isSegment ? ' active-segment' : '');
+
+    // Toolbar panels
+    document.getElementById('process-toolbar').style.display = isProcess ? 'flex' : 'none';
+    document.getElementById('segment-toolbar').style.display = isSegment ? 'flex' : 'none';
+
+    // Main panels
+    document.getElementById('process-panel').classList.toggle('active', isProcess);
+    document.getElementById('segment-panel').classList.toggle('active', isSegment);
+
+    // Confidence pill & points panel
+    document.getElementById('conf-pill').style.display = isSegment ? 'flex' : 'none';
+    document.getElementById('points-panel-wrap').style.display = isSegment ? 'block' : 'none';
+
+    // Status bar pulse colour
+    const pulse = document.getElementById('st-pulse');
+    pulse.classList.toggle('amber', isProcess);
+}
+
+function updateStatusBar(data) {
+    const label = data.mode === 'process'
+        ? 'Process Mode · RealESRGAN on GPU'
+        : 'Segment Mode · SAM 2 on GPU';
+    document.getElementById('st-model').textContent = label;
+}
+
+async function requestModeSwitch(target) {
+    if (target === appMode) return;
+
+    const overlay      = document.getElementById('mode-overlay');
+    const overlayTitle = document.getElementById('overlay-title');
+    const overlaySub   = document.getElementById('overlay-sub');
+
+    if (target === 'segment') {
+        overlayTitle.textContent = 'Switching to Segment Mode';
+        overlaySub.textContent   = 'Offloading RealESRGAN · Loading SAM 2 onto GPU…';
+    } else {
+        overlayTitle.textContent = 'Switching to Process Mode';
+        overlaySub.textContent   = 'Offloading SAM 2 · Loading RealESRGAN onto GPU…';
+    }
+    overlay.classList.add('on');
+
+    try {
+        const res = await fetch('/api/set_mode', {
+            method:  'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body:    JSON.stringify({ mode: target }),
+        });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || `Server error ${res.status}`);
+        }
+        const data = await res.json();
+        applyMode(data.mode);
+        updateStatusBar(data);
+        toast(`Switched to ${data.mode} mode (${data.elapsed_ms}ms)`, 'ok');
+    } catch (err) {
+        toast(err.message, 'err');
+    } finally {
+        overlay.classList.remove('on');
+    }
+}
+
+// ──────────────────────────────────────────────────────────
+// Clean mode toggle (process toolbar)
+// ──────────────────────────────────────────────────────────
+function setCleanMode(mode) {
+    cleanMode = mode;
+    document.getElementById('opt-binary').classList.toggle('active', mode === 'binary');
+    document.getElementById('opt-grayscale').classList.toggle('active', mode === 'grayscale');
+}
+
+// ──────────────────────────────────────────────────────────
+// Drag-and-drop helpers
+// ──────────────────────────────────────────────────────────
+function onDragOver(e) { e.preventDefault(); document.getElementById('drop-zone').classList.add('dragover'); }
+function onDragLeave(e) { document.getElementById('drop-zone').classList.remove('dragover'); }
+function onDrop(e) {
+    e.preventDefault();
+    document.getElementById('drop-zone').classList.remove('dragover');
+    const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'));
+    if (files.length) processFiles(files);
+}
+
+// ──────────────────────────────────────────────────────────
+// Upload & process
+// ──────────────────────────────────────────────────────────
+async function handleProcessUpload(e) {
+    const files = Array.from(e.target.files);
+    if (!files.length) return;
+    await processFiles(files);
+    e.target.value = '';
+}
+
+async function processFiles(files) {
+    if (appMode !== 'process') {
+        toast('Switch to Process mode first.', 'err');
+        return;
+    }
+
+    const queueList = document.getElementById('queue-list');
+
+    for (const file of files) {
+        // Add queue item
+        const id = `qi-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        const item = document.createElement('div');
+        item.className = 'queue-item';
+        item.id = id;
+        item.innerHTML = `
+            <svg class="ficon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+            <span class="qi-name">${file.name}</span>
+            <span class="qi-badge cleaning" id="${id}-badge">Cleaning…</span>
+            <span class="qi-size" id="${id}-size">—</span>
+        `;
+        queueList.prepend(item);
+
+        const badge = document.getElementById(`${id}-badge`);
+        const sizeEl = document.getElementById(`${id}-size`);
+
+        try {
+            badge.className = 'qi-badge cleaning';
+            badge.textContent = 'Cleaning…';
+
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('clean_mode', cleanMode);
+
+            badge.className = 'qi-badge upscaling';
+            badge.textContent = 'Upscaling…';
+
+            const res = await fetch('/api/process', { method: 'POST', body: formData });
+
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                throw new Error(err.detail || `Server error ${res.status}`);
+            }
+
+            const data = await res.json();
+            badge.className  = 'qi-badge done';
+            badge.textContent = `✓ ${data.elapsed_s}s`;
+            sizeEl.textContent = `${data.original_size} → ${data.final_size}`;
+
+            toast(`Processed: ${data.name}`, 'ok');
+            await loadImageList();
+
+        } catch (err) {
+            badge.className  = 'qi-badge error';
+            badge.textContent = 'Error';
+            sizeEl.textContent = err.message.slice(0, 30);
+            toast(err.message, 'err');
+        }
+    }
+}
+
+// ──────────────────────────────────────────────────────────
 // Image library
-// ────────────────────────────────────────────────────────────
+// ──────────────────────────────────────────────────────────
 async function loadImageList() {
     try {
         const res  = await fetch('/api/images');
@@ -542,7 +781,7 @@ async function loadImageList() {
 }
 
 function renderList() {
-    const q       = document.getElementById('search').value.toLowerCase();
+    const q        = document.getElementById('search').value.toLowerCase();
     const filtered = q ? allImages.filter(i => i.name.toLowerCase().includes(q)) : allImages;
 
     if (!filtered.length) {
@@ -550,11 +789,8 @@ function renderList() {
         return;
     }
 
-    // Group by folder
     const grouped = {};
-    filtered.forEach(img => {
-        (grouped[img.folder] = grouped[img.folder] || []).push(img);
-    });
+    filtered.forEach(img => (grouped[img.folder] = grouped[img.folder] || []).push(img));
 
     document.getElementById('file-list').innerHTML = Object.entries(grouped).map(([folder, imgs]) => `
         <div class="folder-tag">${folder}</div>
@@ -572,18 +808,23 @@ function renderList() {
     `).join('');
 }
 
-// ────────────────────────────────────────────────────────────
-// Panel selection
-// ────────────────────────────────────────────────────────────
+// ──────────────────────────────────────────────────────────
+// Panel selection (segment mode)
+// ──────────────────────────────────────────────────────────
 async function selectPanel(path, name) {
+    // If in process mode, auto-switch to segment and then open image
+    if (appMode === 'process') {
+        await requestModeSwitch('segment');
+    }
+
     currentImagePath = path;
-    clearPoints(/* silent */ true);
+    clearPoints(true);
     maskOverlay = null;
     lastMaskB64 = null;
     document.getElementById('btn-save').disabled = true;
+    document.getElementById('btn-save-server').disabled = true;
     setConfidence(null);
-
-    renderList();  // update active highlight
+    renderList();
 
     baseImage = new Image();
     baseImage.onload = () => {
@@ -593,80 +834,50 @@ async function selectPanel(path, name) {
         canvas.style.display = 'block';
         document.getElementById('st-image').textContent = name;
         document.getElementById('st-dims').textContent  = `${baseImage.naturalWidth} × ${baseImage.naturalHeight}`;
+        resetZoom();
         redraw();
     };
     baseImage.onerror = () => toast('Failed to load image.', 'err');
     baseImage.src = `/api/image?path=${encodeURIComponent(path)}`;
 }
 
-// ────────────────────────────────────────────────────────────
+// ──────────────────────────────────────────────────────────
 // Canvas drawing
-// ────────────────────────────────────────────────────────────
+// ──────────────────────────────────────────────────────────
 function redraw() {
     if (!baseImage) return;
-
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-
     if (maskOverlay) {
-        // maskOverlay already has the base image blended in
         ctx.putImageData(maskOverlay, 0, 0);
     } else {
         ctx.drawImage(baseImage, 0, 0);
     }
-
-    // Draw point prompts on top
     points.forEach((p, i) => {
         const fg    = p.label === 1;
         const color = fg ? '#22c55e' : '#ef4444';
         const glow  = fg ? 'rgba(34,197,94,0.35)' : 'rgba(239,68,68,0.35)';
-
-        // Glow halo
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 14, 0, Math.PI * 2);
-        ctx.fillStyle = glow;
-        ctx.fill();
-
-        // Main dot
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 8, 0, Math.PI * 2);
-        ctx.fillStyle = color;
-        ctx.fill();
-
-        // White ring
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 8, 0, Math.PI * 2);
-        ctx.strokeStyle = 'white';
-        ctx.lineWidth   = 2;
-        ctx.stroke();
-
-        // Number label
-        ctx.fillStyle    = 'white';
-        ctx.font         = 'bold 8px Inter, sans-serif';
-        ctx.textAlign    = 'center';
-        ctx.textBaseline = 'middle';
+        ctx.beginPath(); ctx.arc(p.x, p.y, 14, 0, Math.PI * 2); ctx.fillStyle = glow; ctx.fill();
+        ctx.beginPath(); ctx.arc(p.x, p.y, 8, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill();
+        ctx.beginPath(); ctx.arc(p.x, p.y, 8, 0, Math.PI * 2); ctx.strokeStyle = 'white'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = 'white'; ctx.font = 'bold 8px Inter, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(String(i + 1), p.x, p.y);
     });
 }
 
-// ────────────────────────────────────────────────────────────
+// ──────────────────────────────────────────────────────────
 // Mask overlay compositing
-// ────────────────────────────────────────────────────────────
+// ──────────────────────────────────────────────────────────
 function buildOverlay(maskB64) {
     return new Promise(resolve => {
-        const maskImg   = new Image();
+        const maskImg = new Image();
         maskImg.onload = () => {
-            // Draw base image, read pixels
             ctx.drawImage(baseImage, 0, 0);
             const base = ctx.getImageData(0, 0, canvas.width, canvas.height);
-
-            // Draw mask to offscreen canvas, read pixels
             const off  = document.createElement('canvas');
-            off.width  = canvas.width;
-            off.height = canvas.height;
+            off.width = canvas.width; off.height = canvas.height;
             off.getContext('2d').drawImage(maskImg, 0, 0);
             const mask = off.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
-
-            // Blend: masked pixels → indigo tint overlay
             for (let i = 0; i < mask.data.length; i += 4) {
                 if (mask.data[i] > 128) {
                     base.data[i]     = (base.data[i]     * 0.5 + 99  * 0.5) | 0;
@@ -681,65 +892,50 @@ function buildOverlay(maskB64) {
     });
 }
 
-// ────────────────────────────────────────────────────────────
+// ──────────────────────────────────────────────────────────
 // Segmentation
-// ────────────────────────────────────────────────────────────
+// ──────────────────────────────────────────────────────────
 async function generateMask() {
     if (!currentImagePath || points.length === 0) return;
-
-    setLoading(true);
+    setSegLoading(true);
     try {
         const res = await fetch('/api/segment', {
             method:  'POST',
             headers: { 'Content-Type': 'application/json' },
-            body:    JSON.stringify({ image_path: currentImagePath, points })
+            body:    JSON.stringify({ image_path: currentImagePath, points }),
         });
-
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
             throw new Error(err.detail || `Server error ${res.status}`);
         }
-
         const data = await res.json();
         lastMaskB64 = data.mask_base64;
-
         setConfidence(data.score);
         await buildOverlay(data.mask_base64);
         redraw();
-
         document.getElementById('btn-save').disabled = false;
+        document.getElementById('btn-save-server').disabled = false;
         toast(`Mask generated — ${(data.score * 100).toFixed(1)}% confidence`, 'ok');
-
     } catch (err) {
         toast(err.message, 'err');
     } finally {
-        setLoading(false);
+        setSegLoading(false);
     }
 }
 
-// ────────────────────────────────────────────────────────────
+// ──────────────────────────────────────────────────────────
 // Points management
-// ────────────────────────────────────────────────────────────
-function addPoint(x, y, label) {
-    points.push({ x, y, label });
-    syncPointsUI();
-    redraw();
-}
-
-function removePoint(i) {
-    points.splice(i, 1);
-    syncPointsUI();
-    redraw();
-}
+// ──────────────────────────────────────────────────────────
+function addPoint(x, y, label) { points.push({ x, y, label }); syncPointsUI(); redraw(); }
+function removePoint(i) { points.splice(i, 1); syncPointsUI(); redraw(); }
 
 function clearPoints(silent = false) {
-    points       = [];
-    maskOverlay  = null;
-    lastMaskB64  = null;
+    points = []; maskOverlay = null; lastMaskB64 = null;
     syncPointsUI();
     if (!silent) {
         setConfidence(null);
         document.getElementById('btn-save').disabled = true;
+        document.getElementById('btn-save-server').disabled = true;
         if (baseImage) redraw();
     }
 }
@@ -747,15 +943,9 @@ function clearPoints(silent = false) {
 function syncPointsUI() {
     const list = document.getElementById('points-list');
     const n    = points.length;
-
     document.getElementById('btn-gen').disabled = n === 0;
     document.getElementById('st-pts').textContent = `${n} point${n !== 1 ? 's' : ''}`;
-
-    if (n === 0) {
-        list.innerHTML = '<p class="no-points">No points placed yet</p>';
-        return;
-    }
-
+    if (n === 0) { list.innerHTML = '<p class="no-points">No points placed yet</p>'; return; }
     list.innerHTML = points.map((p, i) => `
         <div class="point-entry">
             <span class="pdot" style="background:${p.label===1?'#22c55e':'#ef4444'}"></span>
@@ -766,18 +956,18 @@ function syncPointsUI() {
     `).join('');
 }
 
-// ────────────────────────────────────────────────────────────
-// Mode toggle
-// ────────────────────────────────────────────────────────────
+// ──────────────────────────────────────────────────────────
+// Mode toggle (SAM FG/BG)
+// ──────────────────────────────────────────────────────────
 function setMode(m) {
     currentMode = m;
     document.getElementById('btn-fg').classList.toggle('active', m === 1);
     document.getElementById('btn-bg').classList.toggle('active', m === 0);
 }
 
-// ────────────────────────────────────────────────────────────
-// Save mask
-// ────────────────────────────────────────────────────────────
+// ──────────────────────────────────────────────────────────
+// Save mask (browser download)
+// ──────────────────────────────────────────────────────────
 function saveMask() {
     if (!lastMaskB64) return;
     const base = currentImagePath ? currentImagePath.split('/').pop().replace(/\.[^.]+$/, '') : 'panel';
@@ -788,58 +978,262 @@ function saveMask() {
     toast('Binary mask saved!', 'ok');
 }
 
-// ────────────────────────────────────────────────────────────
+// ──────────────────────────────────────────────────────────
+// Save mask (server-side, next to source image)
+// ──────────────────────────────────────────────────────────
+async function saveMaskToServer() {
+    if (!lastMaskB64) return;
+    setSegLoading(true);
+    try {
+        const res = await fetch('/api/save_mask', {
+            method:  'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body:    JSON.stringify({ image_path: currentImagePath, mask_base64: lastMaskB64 }),
+        });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || `Server error ${res.status}`);
+        }
+        const data = await res.json();
+        toast(`Mask saved: ${data.filename}`, 'ok');
+        await loadImageList();
+    } catch (err) {
+        toast(err.message, 'err');
+    } finally {
+        setSegLoading(false);
+    }
+}
+
+// ──────────────────────────────────────────────────────────
+// Reference Auto-Segmentation
+// ──────────────────────────────────────────────────────────
+async function handleReferenceUpload(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    if (!currentImagePath) {
+        toast('Please load a panel first before auto-segmenting.', 'err');
+        e.target.value = '';
+        return;
+    }
+
+    setSegLoading(true);
+    toast('Uploading reference character image...', 'info');
+
+    try {
+        // 1. Upload reference image to get server-side path
+        const uploadFormData = new FormData();
+        uploadFormData.append('file', file);
+
+        const uploadRes = await fetch('/api/upload_reference', {
+            method: 'POST',
+            body: uploadFormData
+        });
+
+        if (!uploadRes.ok) {
+            const err = await uploadRes.json().catch(() => ({}));
+            throw new Error(err.detail || `Upload failed: ${uploadRes.status}`);
+        }
+
+        const uploadData = await uploadRes.json();
+        const referencePath = uploadData.path;
+
+        toast('Running character auto-segmentation on GPU...', 'info');
+
+        // 2. Trigger auto-segmentation using the server paths
+        const segmentRes = await fetch('/api/segment_by_reference', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                image_path: currentImagePath,
+                reference_path: referencePath,
+                threshold: 0.4,
+                weight_semantic: 0.6,
+                min_area: 1000
+            })
+        });
+
+        if (!segmentRes.ok) {
+            const err = await segmentRes.json().catch(() => ({}));
+            throw new Error(err.detail || `Segmentation failed: ${segmentRes.status}`);
+        }
+
+        const segmentData = await segmentRes.json();
+        
+        // 3. Process the resulting mask
+        lastMaskB64 = segmentData.mask_base64;
+        setConfidence(segmentData.score);
+        await buildOverlay(segmentData.mask_base64);
+        redraw();
+        
+        document.getElementById('btn-save').disabled = false;
+        document.getElementById('btn-save-server').disabled = false;
+        
+        toast(`Auto-segment complete — matched with ${(segmentData.score * 100).toFixed(1)}% confidence`, 'ok');
+
+    } catch (err) {
+        toast(err.message, 'err');
+    } finally {
+        setSegLoading(false);
+        e.target.value = ''; // Reset file input
+    }
+}
+
+// ──────────────────────────────────────────────────────────
 // Canvas events
-// ────────────────────────────────────────────────────────────
+// ──────────────────────────────────────────────────────────
 canvas.addEventListener('click', e => {
-    if (!baseImage) return;
-    const r  = canvas.getBoundingClientRect();
-    const sx = canvas.width  / r.width;
-    const sy = canvas.height / r.height;
+    if (!baseImage || appMode !== 'segment') return;
+    if (spacePressed || e.button === 1 || wasPanning) {
+        wasPanning = false;
+        return;
+    }
+    const r = canvas.getBoundingClientRect();
     addPoint(
-        Math.round((e.clientX - r.left) * sx),
-        Math.round((e.clientY - r.top)  * sy),
-        currentMode
+        Math.round((e.clientX - r.left) * (canvas.width  / r.width)),
+        Math.round((e.clientY - r.top)  * (canvas.height / r.height)),
+        currentMode,
     );
 });
 
 canvas.addEventListener('mousemove', e => {
     if (!baseImage) return;
-    const r  = canvas.getBoundingClientRect();
-    const sx = canvas.width  / r.width;
-    const sy = canvas.height / r.height;
-    const x  = Math.round((e.clientX - r.left) * sx);
-    const y  = Math.round((e.clientY - r.top)  * sy);
-    document.getElementById('st-cursor').textContent = `cursor ${x}, ${y}`;
+    const r = canvas.getBoundingClientRect();
+    document.getElementById('st-cursor').textContent =
+        `cursor ${Math.round((e.clientX - r.left) * (canvas.width / r.width))}, ${Math.round((e.clientY - r.top) * (canvas.height / r.height))}`;
 });
 
 canvas.addEventListener('mouseleave', () => {
     document.getElementById('st-cursor').textContent = 'cursor —';
 });
 
-// Right-click = quick-toggle mode
-canvas.addEventListener('contextmenu', e => {
+canvas.addEventListener('contextmenu', e => { e.preventDefault(); setMode(currentMode === 1 ? 0 : 1); });
+
+// ──────────────────────────────────────────────────────────
+// Zoom and Pan Handlers
+// ──────────────────────────────────────────────────────────
+function zoomIn() {
+    zoomScale = Math.min(zoomScale * 1.2, 20.0);
+    updateCanvasTransform();
+}
+
+function zoomOut() {
+    zoomScale = Math.max(zoomScale / 1.2, 0.25);
+    updateCanvasTransform();
+}
+
+function resetZoom() {
+    zoomScale = 1.0;
+    panX = 0;
+    panY = 0;
+    updateCanvasTransform();
+}
+
+function updateCanvasTransform() {
+    canvas.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomScale})`;
+    const zoomVal = document.getElementById('zoom-val');
+    if (zoomVal) {
+        zoomVal.textContent = `${Math.round(zoomScale * 100)}%`;
+    }
+}
+
+const segmentPanel = document.getElementById('segment-panel');
+
+// Wheel zoom centered on cursor
+segmentPanel.addEventListener('wheel', e => {
+    if (!baseImage || appMode !== 'segment') return;
     e.preventDefault();
-    setMode(currentMode === 1 ? 0 : 1);
+    
+    const zoomIntensity = 0.1;
+    const mouseX = e.clientX;
+    const mouseY = e.clientY;
+    
+    const cr = segmentPanel.getBoundingClientRect();
+    const mx = mouseX - (cr.left + cr.width / 2);
+    const my = mouseY - (cr.top + cr.height / 2);
+    
+    const zoomFactor = e.deltaY < 0 ? (1 + zoomIntensity) : (1 - zoomIntensity);
+    const newZoomScale = Math.min(Math.max(zoomScale * zoomFactor, 0.25), 20.0);
+    
+    if (newZoomScale !== zoomScale) {
+        panX = mx - (mx - panX) * (newZoomScale / zoomScale);
+        panY = my - (my - panY) * (newZoomScale / zoomScale);
+        zoomScale = newZoomScale;
+        updateCanvasTransform();
+    }
+}, { passive: false });
+
+// Pan drag operations
+segmentPanel.addEventListener('mousedown', e => {
+    if (!baseImage || appMode !== 'segment') return;
+    if (spacePressed || e.button === 1) {
+        isPanning = true;
+        wasPanning = false;
+        startPanX = e.clientX - panX;
+        startPanY = e.clientY - panY;
+        canvas.style.cursor = 'grabbing';
+        e.preventDefault();
+    }
 });
 
-// ────────────────────────────────────────────────────────────
+segmentPanel.addEventListener('mousemove', e => {
+    if (isPanning) {
+        const newPanX = e.clientX - startPanX;
+        const newPanY = e.clientY - startPanY;
+        if (Math.abs(newPanX - panX) > 1 || Math.abs(newPanY - panY) > 1) {
+            wasPanning = true;
+        }
+        panX = newPanX;
+        panY = newPanY;
+        updateCanvasTransform();
+        e.preventDefault();
+    }
+});
+
+const endPan = () => {
+    if (isPanning) {
+        isPanning = false;
+        canvas.style.cursor = spacePressed ? 'grab' : 'crosshair';
+    }
+};
+segmentPanel.addEventListener('mouseup', endPan);
+segmentPanel.addEventListener('mouseleave', endPan);
+
+// ──────────────────────────────────────────────────────────
 // Keyboard shortcuts
-// ────────────────────────────────────────────────────────────
+// ──────────────────────────────────────────────────────────
 document.addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT') return;
+    if (e.code === 'Space') {
+        spacePressed = true;
+        if (appMode === 'segment' && baseImage) {
+            canvas.style.cursor = 'grab';
+        }
+        e.preventDefault();
+        return;
+    }
+    if (appMode !== 'segment') return;
     if (e.key === 'f' || e.key === 'F')  setMode(1);
     if (e.key === 'b' || e.key === 'B')  setMode(0);
     if (e.key === 'Enter')               generateMask();
     if (e.key === 'Escape')              clearPoints();
-    if (e.key === 'z' && (e.ctrlKey || e.metaKey)) { removePoint(points.length - 1); }
+    if (e.key === 'z' && (e.ctrlKey || e.metaKey)) removePoint(points.length - 1);
 });
 
-// ────────────────────────────────────────────────────────────
+document.addEventListener('keyup', e => {
+    if (e.code === 'Space') {
+        spacePressed = false;
+        if (appMode === 'segment' && baseImage) {
+            canvas.style.cursor = isPanning ? 'grabbing' : 'crosshair';
+        }
+    }
+});
+
+// ──────────────────────────────────────────────────────────
 // Utilities
-// ────────────────────────────────────────────────────────────
-function setLoading(on) {
-    document.getElementById('loading').classList.toggle('on', on);
+// ──────────────────────────────────────────────────────────
+function setSegLoading(on) {
+    document.getElementById('seg-loading').classList.toggle('on', on);
     document.getElementById('btn-gen').disabled = on || points.length === 0;
 }
 
@@ -847,14 +1241,11 @@ function setConfidence(score) {
     const val = document.getElementById('conf-val');
     const bar = document.getElementById('conf-bar');
     if (score === null) {
-        val.textContent = '—';
-        bar.style.width      = '0%';
-        bar.style.background = '#3f3f46';
-        return;
+        val.textContent = '—'; bar.style.width = '0%'; bar.style.background = '#3f3f46'; return;
     }
     const pct = (score * 100).toFixed(1);
     val.textContent = `${pct}%`;
-    bar.style.width      = `${pct}%`;
+    bar.style.width = `${pct}%`;
     bar.style.background = score > 0.85 ? '#22c55e' : score > 0.6 ? '#f59e0b' : '#ef4444';
 }
 
@@ -863,7 +1254,7 @@ function toast(msg, type = 'ok') {
     el.textContent = msg;
     el.className   = `show ${type}`;
     clearTimeout(el._t);
-    el._t = setTimeout(() => el.className = '', 3000);
+    el._t = setTimeout(() => el.className = '', 3500);
 }
 </script>
 </body>

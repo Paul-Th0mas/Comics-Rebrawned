@@ -50,12 +50,12 @@ def main():
         "-o", "--output-dir", default="outputs/masks", help="Directory to save generated masks"
     )
     parser.add_argument(
-        "-m", "--model-path", default="weights/sam2_hiera_small.pt",
+        "-m", "--model-path", default="weights/sam2_hiera_large.pt",
         help="Path to SAM 2 model weights (.pt or .pth)"
     )
     parser.add_argument(
-        "-c", "--config", default="sam2_hiera_s.yaml",
-        help="SAM 2 config name (e.g. sam2_hiera_s.yaml)"
+        "-c", "--config", default="sam2_hiera_l.yaml",
+        help="SAM 2 config name (e.g. sam2_hiera_l.yaml)"
     )
     parser.add_argument(
         "--mode", choices=["auto", "interactive"], default="auto",

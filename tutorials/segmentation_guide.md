@@ -53,7 +53,7 @@ python -c "import sam2; import torch; print('SAM 2 imported successfully!'); pri
 
 ## 2. Downloading SAM 2 Weights
 
-We use the lightweight and fast `sam2_hiera_small.pt` model weights, which are highly efficient and keep VRAM usage under 2 GB.
+We use the high-fidelity `sam2_hiera_large.pt` model weights, which provide maximum accuracy for complex details.
 
 If the weights file is not already in your `weights/` directory, download it by running:
 
@@ -64,9 +64,9 @@ If the weights file is not already in your `weights/` directory, download it by 
 
 2. **Download the model weights checkpoint**:
    ```bash
-   wget -O weights/sam2_hiera_small.pt https://dl.fbaipublicfiles.com/segment_anything_2/072824/sam2_hiera_small.pt
+   wget -O weights/sam2_hiera_large.pt https://dl.fbaipublicfiles.com/segment_anything_2/072824/sam2_hiera_large.pt
    ```
-   *(If `wget` is not installed, you can use `curl -L -o weights/sam2_hiera_small.pt https://dl.fbaipublicfiles.com/segment_anything_2/072824/sam2_hiera_small.pt`)*
+   *(If `wget` is not installed, you can use `curl -L -o weights/sam2_hiera_large.pt https://dl.fbaipublicfiles.com/segment_anything_2/072824/sam2_hiera_large.pt`)*
 
 ---
 
@@ -175,4 +175,4 @@ This warning or error occurs during compilation when PyTorch can't find the CUDA
 
 ### Bug 3: Out of Memory (OOM) on GPU
 Although the model runs comfortably on the RTX 3060 (6GB VRAM), high-resolution images can sometimes exceed memory bounds.
-* **The Fix**: Ensure you are using the lightweight small model config (`sam2_hiera_s.yaml`) and weights (`sam2_hiera_small.pt`). If VRAM remains an issue, you can temporarily force CPU execution by running PyTorch in CPU mode or adjusting your system's PyTorch VRAM allocation.
+* **The Fix**: Ensure you are using the correct model config (`sam2_hiera_l.yaml`) and weights (`sam2_hiera_large.pt`). If VRAM remains an issue, you can temporarily force CPU execution by running PyTorch in CPU mode or adjusting your system's PyTorch VRAM allocation.
